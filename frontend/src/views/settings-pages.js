@@ -26,6 +26,9 @@ export const PAGES = {
   equipment: { title: 'Equipment', icon: 'kettlebell', tint: 'var(--indigo)' },
   look: { title: 'Look & Home', icon: 'palette', tint: 'var(--purple)' },
   coach: { title: 'AI Coach', icon: 'sparkles', tint: 'var(--green)', mod: 'coach' },
+  // One shared Kimi API key for every AI feature in the personal PWA (photo meals, the Coach,
+  // the training report analysis). Entered once here, used everywhere.
+  kimi: { title: 'Kimi AI', icon: 'sparkles', tint: 'var(--green)', kw: 'kimi moonshot api key ai photo meal coach report analysis vision' },
   // The phones' watch pages under one row (#1105); the web has Zepp only, so its row stays on the root.
   watches: { title: 'Watches', icon: 'watch', tint: 'var(--grey)', mod: 'watch', kw: 'watch watches apple garmin zepp amazfit wrist pair' },
   watch: { title: 'Apple Watch', icon: 'watch', tint: 'var(--grey)', mod: 'watch', parent: 'watches' },
@@ -69,7 +72,7 @@ export const PAGE_IDS = Object.keys(PAGES)
 export const ROOT_GROUPS = [
   { title: 'Training', ids: ['workout', 'alerts', 'plan', 'reminders'] },
   { title: 'Set once', ids: ['units', 'equipment', 'look', 'modules'] },
-  { title: 'Connections', ids: ['watches', 'zepp', 'integrations', 'coach'] },
+  { title: 'Connections', ids: ['watches', 'zepp', 'integrations', 'kimi', 'coach'] },
   { ids: ['data', 'about'] },
 ]
 
