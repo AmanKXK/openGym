@@ -5,7 +5,7 @@
 // The key stays in this browser's localStorage only — never in the repo or on a server.
 import { useState } from 'react'
 import { t } from '../lib/i18n.js'
-import { loadAI, saveAI, DEFAULT_AI, callKimi } from '../lib/ai.js'
+import { loadAI, saveAI, DEFAULT_AI, callKimi, friendlyAIError } from '../lib/ai.js'
 import { Section, Button } from './ui.jsx'
 import './NutritionCard.css'
 
@@ -34,12 +34,8 @@ export default function KimiSettings() {
       setStatus('ok')
       setMsg(t('Connected to Kimi successfully.'))
     } catch (e) {
-      const m = e?.message || ''
       setStatus('error')
-      setMsg(m === 'NO_KEY' ? t('Enter your API key first.')
-        : m === 'NETWORK' ? t('Could not reach Kimi. Check your connection and API endpoint.')
-          : m.startsWith('API_') ? t('Kimi error: {0}', m.slice(4))
-            : t('Could not connect to Kimi.'))
+      setMsg(friendlyAIError(e?.message || '', t('Could not connect to Kimi.')))
     }
   }
 
