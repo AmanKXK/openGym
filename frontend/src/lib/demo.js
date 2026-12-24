@@ -9,6 +9,9 @@
 // Only these three constants are shared with normal builds: Vite replaces VITE_DEMO at build
 // time, so the demo-only UI folds away and the seed generator — imported dynamically — never
 // lands in a self-hosted bundle.
-export const DEMO = import.meta.env.VITE_DEMO === '1'
+// Personal PWA build (VITE_PWA=1): same backend-free guest mode as DEMO, but no seeded example
+// history — a real person's own data starts empty and stays in this browser's localStorage.
+export const PWA = import.meta.env.VITE_PWA === '1'
+export const DEMO = import.meta.env.VITE_DEMO === '1' || PWA
 export const DEMO_SEEDED = 'gym_demo_seeded_v1'
 export const REPO = 'https://gitlab.com/DuarteSantos8/opengym'
