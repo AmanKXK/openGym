@@ -332,6 +332,8 @@ export function draftOf(prev) {
 // pre-paint direction. The choice is persisted like any other setting once the user
 // picks a language.
 const detectedLang = () => {
+  // The personal PWA defaults to Simplified Chinese (its owner is a Chinese user).
+  if (PWA) return 'zh'
   try {
     const base = (navigator.language || '').toLowerCase().split('-')[0]
     if (RTL_LANGS.has(base)) return base
