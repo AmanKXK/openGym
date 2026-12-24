@@ -346,6 +346,6 @@ export function jobErrorText(cls, detail, serverText) {
   const base = own
     ? (BYOK_ERRORS[cls] || (PROVIDER_CLASSES.has(cls) && !['timeout', 'missing'].includes(cls) ? BYOK_ERRORS.provider : JOB_ERRORS[cls]) || BYOK_ERRORS.internal)
     : (JOB_ERRORS[cls] || serverText || JOB_ERRORS.internal)
-  const why = own && detail ? String(detail).trim().slice(0, 300) : ''
+  const why = (own || DEMO) && detail ? String(detail).trim().slice(0, 300) : ''
   return why ? `${base}\n${why}` : base
 }

@@ -134,15 +134,7 @@ const SYSTEM_PROMPT = `你是一位专业、友善的营养师，擅长从餐饮
 - 如果照片里不是食物，name 写"未能识别食物"，其余数值填 0，并说明情况。
 - 语气轻松、鼓励为主，避免绝对化或医疗建议。`
 
-/** Calls Kimi via the shared global config with a base64 image and asks for structured nutrition JSON. */
-export async function analyzeMealImage(dataUrl, _unused) {
-  const text = await callKimi([
-    { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content: [
-      { type: 'image_url', image_url: { url: dataUrl } },
-      { type: 'text', text: '请识别这张餐饮照片，估算这一餐的热量与三大营养素，并给出简短点评和建议。' },
-    ] },
-  ])
+const parseMeal = text => {
   let parsed
   try {
     parsed = JSON.parse(text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim())
@@ -156,4 +148,25 @@ export async function analyzeMealImage(dataUrl, _unused) {
     comment: String(parsed.comment || '').slice(0, 600),
     advice: String(parsed.advice || '').slice(0, 600),
   }
+}
+
+/** Calls Kimi via the shared global config with a base64 image and asks for structured nutrition JSON. */
+export async function analyzeMealImage(dataUrl, _unused) {
+  const text = await callKimi([
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: [
+      { type: 'image_url', image_url: { url: dataUrl } },
+      { type: 'text', text: '请识别这张餐饮照片，估算这一餐的热量与三大营养素，并给出简短点评和建议。' },
+    ] },
+  ])
+  return parseMeal(text)
+}
+
+/** Calls Kimi with a text description of a meal and asks for structured nutrition JSON. */
+export async function analyzeMealText(description) {
+  const text = await callKimi([
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: '请根据以下文字描述估算这一餐的热量、三大营养素，并给出简短点评和建议：\n' + String(description || '').slice(0, 1000) },
+  ])
+  return parseMeal(text)
 }

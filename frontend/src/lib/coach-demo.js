@@ -20,8 +20,10 @@ import { fmtNum } from './format.ts'
 import { planHash } from './coach.js'
 import { waitingProposal } from '../../../api/coach/core/pending.js'
 import { t } from './i18n.js'
-import { hasAIKey } from './ai.js'
+import { hasAIKey, friendlyAIError } from './ai.js'
 import { kimiRun, kimiDisclosure } from './coach-kimi.js'
+
+const NO_KEY_MSG = () => t('Set your Kimi API key in Settings → Kimi AI to enable the AI Coach.')
 
 const DELAY = 2200      // long enough to see "the Coach is thinking…", short enough to forgive
 
@@ -175,40 +177,28 @@ export const demoStatus = () => ({ job, pending, cap: { used: 0, limit: 0 }, las
 
 function start(kind, make, kimiOpts, S) {
   if (job) throw Object.assign(new Error(t('The Coach is already thinking about your training.')), { status: 409 })
-  job = { id: (hasAIKey() ? 'kimi-' : 'demo-') + kind, kind, state: 'running', startedAt: Date.now() }
+  // The personal PWA's Coach is AI-only — no canned demo proposal. Without a Kimi key, fail with
+  // a clear, actionable message instead of fabricating a plan.
+  if (!hasAIKey()) {
+    throw Object.assign(new Error(NO_KEY_MSG()), { status: 401, code: 'nokey' })
+  }
+  job = { id: 'kimi-' + kind, kind, state: 'running', startedAt: Date.now() }
   lastError = null
   clearTimeout(timer)
-  if (hasAIKey() && S) {
-    // The real Kimi pipeline (api/coach/core) — same payload, prompts, validator and repair as the
-    // server's Coach. Not awaited: the screens poll demoStatus(), exactly like a server job.
-    const myJob = job
-    kimiRun(S, kind, kimiOpts).then(result => {
-      if (job === myJob) { pending = result; job = null }
-    }).catch(e => {
-      if (job !== myJob) return
-      lastError = { errorClass: e?.errorClass || 'unreachable', detail: String(e && e.message || e) }
-      job = null
-    })
-    return { job }
-  }
-  // A builder that throws still has to end the job: left uncaught, one throw kept `job` at
-  // 'running' for ever and every later request answered 409 until the page was reloaded. The
-  // failure is recorded the way the server and the phone record theirs, so the chat's
-  // job-ended effect writes the same error line it would for them. `nostate` because the only
-  // thing a builder can trip over is the shape of the profile's own data.
-  timer = setTimeout(() => {
-    try { pending = make() }
-    catch (e) { lastError = { errorClass: 'nostate', detail: String(e && e.message || e) } }
-    finally { job = null }
-  }, DELAY)
+  // The real Kimi pipeline (api/coach/core) — same payload, prompts, validator and repair as the
+  // server's Coach. Not awaited: the screens poll demoStatus(), exactly like a server job.
+  const myJob = job
+  kimiRun(S, kind, kimiOpts).then(result => {
+    if (job === myJob) { pending = result; job = null }
+  }).catch(e => {
+    if (job !== myJob) return
+    const detail = friendlyAIError(e?.message || e, t('The Coach could not finish this request.'))
+    lastError = { errorClass: e?.errorClass || 'unreachable', detail }
+    job = null
+  })
   return { job }
 }
-export const demoReview = (S, note) => {
-  // Without a Kimi key, the canned review needs a two-exercise routine to aim at. With Kimi the
-  // real pipeline reads whatever the profile has, so only the canned path refuses here.
-  if (!hasAIKey() && !reviewable(S)) throw Object.assign(new Error(t('There’s no routine to review yet. Build one with at least two exercises first.')), { status: 409, code: 'noroutine' })
-  return start('review', () => buildReview(S), { note }, S)
-}
+export const demoReview = (S, note) => start('review', () => buildReview(S), { note }, S)
 export const demoPlan = (S, intake) => start('create', () => buildPlan(S, intake), { intake }, S)
 // A refine re-reads the saved answers, as the server's payload does when a refine carries no
 // intake of its own (`opts.intake || coach.profile`). Built from nothing, every revised plan
@@ -217,10 +207,7 @@ export const demoRefine = (S, text) => start('create', () => {
   const p = buildPlan(S, S.coach?.profile || null)
   return { ...p, iteration: (pending?.iteration || 1) + 1, summary: t('Revised as you asked. Everything you did not question is exactly as it was.') + ' ' + p.summary }
 }, { refine: text, previous: pending?.kind === 'create' ? pending.bundle : null, iteration: (pending?.iteration || 1) + 1 }, S)
-export const demoDebrief = (S, workoutId) => {
-  if (!(S.workouts || []).some(w => w && w.d)) throw Object.assign(new Error(t('There’s no workout to look at yet. Log one first.')), { status: 409, code: 'noworkout' })
-  return start('debrief', () => buildDebrief(S, workoutId), { workoutId }, S)
-}
+export const demoDebrief = (S, workoutId) => start('debrief', () => buildDebrief(S, workoutId), { workoutId }, S)
 // With a Kimi key, a question is answered by the real model with the user's plan and history.
 // Without one, the demo says so honestly.
 export const demoAsk = (S, text) => start('ask', () => ({
@@ -254,7 +241,4 @@ export const demoAdapt = (S, { today, entry, reason, activeId, text } = {}) => s
   }
 }, { today, focus: { entry, reason }, activeId, note: text, prevPending: pending }, S)
 export const demoResolve = () => { pending = pending?.kind === 'ask' || pending?.kind === 'adapt' ? waitingProposal(pending.prev) : null; return { ok: true } }
-export const demoDisclosure = () => hasAIKey() ? kimiDisclosure() : ({
-  provider: 'demo', providerLabel: t('the configured AI provider'),
-  categories: ['plan', 'training', 'bodyweight', 'profile', 'prefs'], version: 1
-})
+export const demoDisclosure = () => kimiDisclosure()
