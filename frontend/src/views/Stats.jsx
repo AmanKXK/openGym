@@ -20,6 +20,9 @@ import { bwSheet, goalSheet, calendarSheet, dayOverrideSheet, workoutDetailSheet
 import LineChart from '../components/LineChart.jsx'
 import WeightRate from '../components/WeightRate.jsx'
 import Heatmap from '../components/Heatmap.jsx'
+import DailyOverview from '../components/DailyOverview.jsx'
+import { derivedGoal, loadBody } from '../lib/body-profile.js'
+import { loadNutrition } from '../lib/nutrition.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import Icon from '../components/Icon.jsx'
 import { StreakCard } from '../components/Streak.jsx'
@@ -1102,13 +1105,8 @@ export default function Stats() {
       { id: 'cardio', node: workouts.length > 0 && <CardioWeekCard S={S} /> },
       { id: 'activity', node: <div className="card">
       <SeasonDeco spot="stats-heatmap" />
-      <h2>{t('Activity (last 12 months)')}</h2>
-      <Heatmap
-        S={S.heatmapMetric === 'vol' ? S : logS}
-        metric={S.heatmapMetric === 'vol' ? 'vol' : 'time'}
-        onMetricChange={metric => useStore.getState().update(s => { s.heatmapMetric = metric })}
-        onDay={iso => { const ws = logged.filter(w => workoutDay(w) === iso); if (ws.length === 1) workoutDetailSheet(ws[0]); else if (ws.length) calendarSheet(iso); else dayOverrideSheet(iso) }}
-      />
+      <h2>{t('Daily overview (last 12 months)')}</h2>
+      <DailyOverview S={logS} goal={loadNutrition().goal ?? derivedGoal(loadBody())} />
     </div> },
       { id: 'recent', node: logged.length > 0 && <div>
       <div className="row between stats-list-h">

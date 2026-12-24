@@ -8,13 +8,10 @@ import { CONSENT_VERSION } from '../lib/coach.js'   // the consent a fixture gra
 // outlasted `flush` below on a fast runner (Node 22 on CI), so the first ask was not in yet.
 import '../lib/coach-demo.js'
 
-// The demo Coach's failure state, end to end. Every other CoachChat test mocks lib/coach-api.js;
-// this one runs the real thing with DEMO forced on, so the chain under test is exactly what the
-// GitHub Pages build ships: a builder throws inside lib/coach-demo.js's timer → demoStatus()
-// reports `lastError` → useCoachStatus hands it over on the next poll → the job-ended effect
-// writes an error line into the thread, and the next request is taken rather than 409'd.
-// Before the catch in coach-demo.js the job stayed 'running' for ever and the demo Coach was
-// bricked until the page was reloaded.
+// The personal PWA's Coach is AI-only (no canned demo provider). Every other CoachChat test
+// mocks lib/coach-api.js; this one runs the real thing with DEMO forced on, so the chain under
+// test is exactly what the GitHub Pages build ships: without a Kimi key, a request is refused
+// up front with a clear toast pointing to Settings → Kimi AI, and no user line is appended.
 const mocks = vi.hoisted(() => {
   const state = { S: null, nav: vi.fn(), toast: vi.fn(), openSheet: vi.fn() }
   state.storeSnapshot = () => ({
@@ -95,33 +92,19 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-describe('the demo Coach failing inside its timer', () => {
-  it('ends as an error line in the thread, and the next request is taken', async () => {
+describe('the AI-only Coach without a Kimi key', () => {
+  it('refuses a request with a clear toast and appends no user line', async () => {
     mocks.S = state()
     installDom()
     await act(async () => { root.render(React.createElement(CoachChat)) })
     await settle()
-    // coach-api imports the demo on first use; a cold load is file I/O, which twenty microtasks
-    // do not wait for, so the request would still be in flight when the first line is read.
     await import('../lib/coach-demo.js')
 
+    const before = mocks.S.coach.chat.length
     await click(chip(/Last workout/))
-    expect(mocks.toast).not.toHaveBeenCalled()                       // the request was accepted
-    expect(mocks.S.coach.chat.at(-1)).toMatchObject({ role: 'user', kind: 'text', text: 'How did my Push Day session go?' })
-    const lines = mocks.S.coach.chat.length
-
-    await elapse(DELAY)                                              // the builder throws in here
-    await elapse(POLL_MS)                                            // the poll sees the job gone
-    expect(mocks.S.coach.chat).toHaveLength(lines + 1)
-    expect(mocks.S.coach.chat.at(-1)).toMatchObject({
-      role: 'coach', kind: 'error', text: 'The Coach couldn’t read your training data.'
-    })
-    expect(mocks.S.coach.timings).toHaveLength(1)                    // the effect ran once, as for a real job
-
-    // Not bricked: a second ask goes through instead of "already thinking".
-    await click(chip(/Last workout/))
-    expect(mocks.toast).not.toHaveBeenCalled()
-    expect(mocks.S.coach.chat.at(-1)).toMatchObject({ role: 'user', kind: 'text' })
-    await elapse(DELAY); await elapse(POLL_MS)                       // drain it, so nothing is left running
+    expect(mocks.toast).toHaveBeenCalledTimes(1)
+    expect(mocks.toast.mock.calls[0][0]).toMatch(/Kimi API key/i)
+    expect(mocks.S.coach.chat).toHaveLength(before)
+    expect(mocks.S.coach.timings).toHaveLength(0)
   })
 })
