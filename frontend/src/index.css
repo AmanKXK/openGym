@@ -2787,7 +2787,7 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 /* Muscle heat view: training volume ramps from light green (little) to deep red (a lot).
    The same five steps drive the legend swatches and the "most trained" chips. */
 .muscle-heat-card{
-  --mh-l0:color-mix(in srgb,var(--label) 11%,var(--surface));
+  --mh-l0:var(--surface-3);
   --mh-l1:#b8e986;
   --mh-l2:#f6d55c;
   --mh-l3:#f08a3c;
