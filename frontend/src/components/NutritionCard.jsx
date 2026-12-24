@@ -1,16 +1,16 @@
 // Home card: daily calorie budget + intake (kcal / carbs / protein / fat) + Kimi photo meal logging.
 //
-// Kept self-contained (own localStorage key in lib/nutrition.js, own CSS) so it drops into Home
-// without touching the synced profile state or its test suite. Works in the browser/PWA build:
-// the photo goes straight to Kimi's OpenAI-compatible vision endpoint from the user's browser,
-// with the API key stored only in this browser (never in the repo or on a server).
+// Food data lives in its own localStorage key (`lib/nutrition.js`); the one shared Kimi key is
+// configured once in Settings → Kimi AI (`lib/ai.js`) and used by every AI feature here.
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { t } from '../lib/i18n.js'
 import { todayISO, isoOf, fmtNum } from '../lib/format.ts'
 import { useUI } from '../store/useUI.js'
+import { hasAIKey } from '../lib/ai.js'
 import {
-  loadNutrition, saveNutrition, mealsOn, totalsOn, setGoal, setKimi, addMeal, removeMeal,
-  shrinkImage, analyzeMealImage, DEFAULT_KIMI,
+  loadNutrition, mealsOn, totalsOn, setGoal, addMeal, removeMeal,
+  shrinkImage, analyzeMealImage,
 } from '../lib/nutrition.js'
 import CardHead from './CardHead.jsx'
 import Icon from './Icon.jsx'
@@ -23,6 +23,37 @@ const MACROS = [
   { key: 'fat', label: 'Fat', color: 'var(--purple)' },
 ]
 
+// A real controlled component: every field is React state, so typing and pasting (including
+// Chinese IME) always work. The earlier `let draft` / `let r` inside openSheet never re-rendered.
+function MealReviewSheet({ preview, onSave, onDiscard }) {
+  const [r, setR] = useState(() => ({ ...preview.result }))
+  const field = (key, value) => setR(prev => ({ ...prev, [key]: value }))
+  return <div className="nut-sheet">
+    <div className="nut-sheet-head">
+      <h3>{t('This meal')}</h3>
+    </div>
+    <div className="nut-preview-row">
+      <img src={preview.dataUrl} alt="" className="nut-thumb" />
+      <label className="nut-field" style={{ flex: 1 }}>
+        <span>{t('Meal name')}</span>
+        <input type="text" value={r.name} onChange={e => field('name', e.target.value)} />
+      </label>
+    </div>
+    <div className="nut-num-grid">
+      {[{ key: 'kcal', label: 'kcal' }, ...MACROS].map(f => <label key={f.key} className="nut-field">
+        <span>{f.label}</span>
+        <input type="number" min="0" value={r[f.key]} onChange={e => field(f.key, e.target.value)} />
+      </label>)}
+    </div>
+    {r.comment && <div className="nut-note"><b>{t('Comment')}:</b> {r.comment}</div>}
+    {r.advice && <div className="nut-note"><b>{t('Advice')}:</b> {r.advice}</div>}
+    <div className="row" style={{ gap: 8, marginTop: 12 }}>
+      <Button variant="primary" onClick={() => onSave(r)}>{t('Save meal')}</Button>
+      <Button onClick={onDiscard}>{t('Discard')}</Button>
+    </div>
+  </div>
+}
+
 export default function NutritionCard() {
   const [n, setN] = useState(loadNutrition)
   const [date, setDate] = useState(todayISO)
@@ -34,8 +65,8 @@ export default function NutritionCard() {
   const camRef = useRef(null)
   const fileRef = useRef(null)
   const openSheet = useUI(s => s.openSheet)
+  const nav = useNavigate()
 
-  // Keep the goal input in sync when the stored goal changes (e.g. another tab).
   useEffect(() => { setGoalDraft(n.goal == null ? '' : String(n.goal)) }, [n.goal])
 
   const totals = totalsOn(n, date)
@@ -49,49 +80,21 @@ export default function NutritionCard() {
     setN(setGoal(n, goalDraft))
   }
 
-  const openKeySheet = () => {
-    let draft = { ...DEFAULT_KIMI, ...(n.kimi || {}) }
-    openSheet(close => <div className="nut-sheet">
-      <div className="nut-sheet-head">
-        <h3>{t('Kimi AI setup')}</h3>
-        <button type="button" className="iconbtn" onClick={close} aria-label={t('Close')}><Icon name="xmark" /></button>
-      </div>
-      <p className="small muted">{t('Your API key stays in this browser only, never in the app or a server. Get one at platform.moonshot.cn.')}</p>
-      <label className="nut-field">
-        <span>{t('API key')}</span>
-        <input type="password" value={draft.apiKey} onChange={e => { draft = { ...draft, apiKey: e.target.value } }} placeholder="sk-..." autoComplete="off" />
-      </label>
-      <label className="nut-field">
-        <span>{t('Model')}</span>
-        <input type="text" value={draft.model} onChange={e => { draft = { ...draft, model: e.target.value } }} placeholder={DEFAULT_KIMI.model} />
-      </label>
-      <label className="nut-field">
-        <span>{t('API endpoint')}</span>
-        <input type="text" value={draft.baseUrl} onChange={e => { draft = { ...draft, baseUrl: e.target.value } }} placeholder={DEFAULT_KIMI.baseUrl} />
-      </label>
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <Button variant="primary" onClick={() => { setN(setKimi(n, draft)); close() }}>{t('Save')}</Button>
-        <Button onClick={close}>{t('Cancel')}</Button>
-      </div>
-    </div>)
-  }
-
   const handleFile = async file => {
     if (!file) return
     setError('')
-    if (!(n.kimi?.apiKey || '').trim()) {
-      openKeySheet()
-      setError(t('Add your Kimi API key first, then take the photo again.'))
+    if (!hasAIKey()) {
+      setError(t('Set your Kimi API key in Settings → Kimi AI first, then take the photo again.'))
       return
     }
     setBusy(true)
     try {
       const { dataUrl } = await shrinkImage(file)
-      const result = await analyzeMealImage(dataUrl, n.kimi)
+      const result = await analyzeMealImage(dataUrl)
       setPreview({ dataUrl, result })
     } catch (e) {
       const m = e?.message || ''
-      if (m === 'NO_KEY') { openKeySheet(); setError(t('Add your Kimi API key first.')) }
+      if (m === 'NO_KEY') setError(t('Set your Kimi API key in Settings → Kimi AI first.'))
       else if (m === 'NETWORK') setError(t('Could not reach Kimi. Check your connection and API endpoint.'))
       else if (m === 'BAD_JSON' || m === 'EMPTY') setError(t('Kimi returned an unexpected answer. Please try again.'))
       else setError(m.startsWith('API_') ? t('Kimi error: {0}', m.slice(4)) : t('Could not analyze this photo.'))
@@ -102,44 +105,21 @@ export default function NutritionCard() {
     }
   }
 
-  const savePreview = () => {
-    if (!preview) return
-    setN(addMeal(n, { ...preview.result, d: date, photo: preview.dataUrl }))
+  const savePreview = r => {
+    if (!preview || !r) return
+    setN(addMeal(n, { ...r, d: date, photo: preview.dataUrl }))
     setPreview(null)
   }
 
-  const reviewSheet = () => {
-    if (!preview) return
-    let r = { ...preview.result }
-    openSheet(close => <div className="nut-sheet">
-      <div className="nut-sheet-head">
-        <h3>{t('This meal')}</h3>
-        <button type="button" className="iconbtn" onClick={close} aria-label={t('Close')}><Icon name="xmark" /></button>
-      </div>
-      <div className="nut-preview-row">
-        <img src={preview.dataUrl} alt="" className="nut-thumb" />
-        <label className="nut-field" style={{ flex: 1 }}>
-          <span>{t('Meal name')}</span>
-          <input type="text" value={r.name} onChange={e => { r.name = e.target.value }} />
-        </label>
-      </div>
-      <div className="nut-num-grid">
-        {[{ key: 'kcal', label: 'kcal' }, ...MACROS].map(f => <label key={f.key} className="nut-field">
-          <span>{f.label}</span>
-          <input type="number" min="0" value={r[f.key]} onChange={e => { r[f.key] = e.target.value }} />
-        </label>)}
-      </div>
-      {r.comment && <div className="nut-note"><b>{t('Comment')}:</b> {r.comment}</div>}
-      {r.advice && <div className="nut-note"><b>{t('Advice')}:</b> {r.advice}</div>}
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <Button variant="primary" onClick={() => { savePreview(); close() }}>{t('Save meal')}</Button>
-        <Button onClick={() => { setPreview(null); close() }}>{t('Discard')}</Button>
-      </div>
-    </div>)
-  }
-
   // Open the review as soon as a result arrives.
-  useEffect(() => { if (preview) reviewSheet() }, [preview]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!preview) return
+    openSheet(close => <MealReviewSheet
+      preview={preview}
+      onSave={r => { savePreview(r); close() }}
+      onDiscard={() => { setPreview(null); close() }}
+    />)
+  }, [preview]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const shiftDay = delta => {
     const d = new Date(date + 'T12:00:00')
@@ -149,7 +129,7 @@ export default function NutritionCard() {
 
   return <div className="card nut-card">
     <CardHead icon="camera" tint="var(--orange)" eyebrow={t('Nutrition')} title={t('Calories & meals')}
-      action={<button type="button" className="iconbtn" onClick={openKeySheet} aria-label={t('Kimi AI setup')} title={t('Kimi AI setup')}><Icon name="gear" /></button>} />
+      action={<button type="button" className="iconbtn" onClick={() => nav('/settings/kimi')} aria-label={t('Kimi AI setup')} title={t('Kimi AI setup')}><Icon name="gear" /></button>} />
 
     <div className="nut-date-row">
       <button type="button" className="iconbtn" style={{ width: 30, height: 30 }} onClick={() => shiftDay(-1)} aria-label={t('Previous day')}><Icon name="chevronLeft" /></button>
@@ -190,6 +170,9 @@ export default function NutritionCard() {
       </Button>
       <Button icon="image" disabled={busy} onClick={() => fileRef.current?.click()}>{t('Choose image')}</Button>
     </div>
+    {!hasAIKey() && <div className="small muted" style={{ marginTop: 8 }}>
+      {t('Set your Kimi API key once in Settings → Kimi AI to enable photo logging and all AI features.')}
+    </div>}
     {error && <div className="small" style={{ color: 'var(--red)', marginTop: 8 }}>{error}</div>}
 
     {!!meals.length && <div className="nut-meals">
