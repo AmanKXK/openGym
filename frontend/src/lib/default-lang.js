@@ -15,6 +15,7 @@
 // device, pulled by the other, re-derived there and pushed back, round after round. `lang` is
 // only written when someone picks one in Settings, which also clears the mark.
 import { LANGS } from './i18n-core.ts'
+import { PWA } from './demo.js'
 
 const KEYS = Object.keys(LANGS)
 
@@ -36,6 +37,9 @@ export function matchLocale(tag) {
 /** The language a copy that never chose one should be in, or null for a copy that chose. */
 export function autoLang(S, config, navLangs = []) {
   if (!S || S.langAuto !== true) return null
+  // The personal PWA (GitHub Pages, no backend) defaults to Simplified Chinese: its owner is a
+  // Chinese user, and there is no /api/config default_lang to supply an instance language.
+  if (PWA) return 'zh'
   return matchLocale(config?.default_lang)
     || (navLangs || []).map(matchLocale).find(Boolean)
     || 'en'
@@ -72,6 +76,10 @@ export function langPick() {
 export function effectiveLang(S, config, navLangs = browserLangs()) {
   const own = (S && typeof S.lang === 'string' && S.lang) || 'en'
   if (!S || S.langAuto !== true) return own
+  // Personal PWA with no backend: no /api/config to answer, so default to Simplified Chinese
+  // right away (a leftover welcome-screen pick must not flip it back to English). Picking a
+  // language in Settings clears langAuto and still wins above.
+  if (PWA) return 'zh'
   const pick = langPick()
   if (pick) return pick
   let cfg = config

@@ -1,41 +1,46 @@
 // Nutrition / calorie tracking + Kimi vision meal logging.
 //
-// Deliberately stored under its own localStorage key (`gym_nutrition_v1`) rather than inside the
-// openGym profile state (`gym_state_v1`). Reason: the profile state is a synced JSON document with
-// revision stamps, field-level merge and dozens of tests; adding a fast-changing food log to it
-// would balloon every sync push and touch that machinery. The food log is local to this browser,
-// which is exactly right for the PWA / GitHub Pages build (no backend, guest mode).
+// Food data lives under its own localStorage key (`gym_nutrition_v1`) rather than inside the
+// synced profile state (`gym_state_v1`) — a fast-changing food log has no business in a synced
+// JSON document with revision stamps and field-level merge. The AI credential is NOT here:
+// it lives in the single global config (`lib/ai.js`, `gym_ai_v1`) shared by every AI feature.
 //
-// Data shape:
-//   { goal: number|null, kimi: { apiKey, model, baseUrl }, meals: [ { id, d, name, kcal, carbs,
-//     protein, fat, comment, advice, photo } ] }
-//   `d` is a YYYY-MM-DD date string, matching the rest of openGym's `d` convention.
+// Data shape: { goal: number|null, meals: [ { id, d, name, kcal, carbs, protein, fat,
+//   comment, advice, photo } ] }
 import { todayISO, uid } from './format.ts'
+import { loadAI, saveAI, callKimi } from './ai.js'
 
 export const NUTRITION_KEY = 'gym_nutrition_v1'
-export const DEFAULT_KIMI = {
-  apiKey: '',
-  model: 'kimi-k3.1-pro',
-  baseUrl: 'https://api.moonshot.cn/v1',
+
+// One-time migration: the earliest build kept the key inside the nutrition record. Move it to
+// the global config so nobody loses a key they already entered, then forget it from here.
+function migrateLegacyKey(n) {
+  const legacy = n && n.kimi && typeof n.kimi.apiKey === 'string' ? n.kimi.apiKey.trim() : ''
+  if (legacy && !loadAI().apiKey) saveAI({
+    apiKey: legacy,
+    ...(n.kimi.model ? { model: n.kimi.model } : {}),
+    ...(n.kimi.baseUrl ? { baseUrl: n.kimi.baseUrl } : {}),
+  })
 }
 
-const empty = () => ({ goal: null, kimi: { ...DEFAULT_KIMI }, meals: [] })
+const empty = () => ({ goal: null, meals: [] })
 
 export function loadNutrition() {
   try {
     const raw = localStorage.getItem(NUTRITION_KEY)
     if (!raw) return empty()
     const parsed = JSON.parse(raw)
-    return {
+    const n = {
       goal: Number.isFinite(parsed.goal) && parsed.goal > 0 ? parsed.goal : null,
-      kimi: { ...DEFAULT_KIMI, ...(parsed.kimi || {}) },
       meals: Array.isArray(parsed.meals) ? parsed.meals : [],
     }
+    migrateLegacyKey(parsed)
+    return n
   } catch { return empty() }
 }
 
 export function saveNutrition(n) {
-  try { localStorage.setItem(NUTRITION_KEY, JSON.stringify(n)) } catch { /* quota / private mode */ }
+  try { localStorage.setItem(NUTRITION_KEY, JSON.stringify({ goal: n.goal, meals: n.meals })) } catch { /* quota / private mode */ }
 }
 
 export const mealsOn = (n, d) => (n.meals || []).filter(m => m.d === d)
@@ -53,12 +58,6 @@ export function totalsOn(n, d) {
 export function setGoal(n, kcal) {
   const goal = Number(kcal)
   const next = { ...n, goal: Number.isFinite(goal) && goal > 0 ? Math.round(goal) : null }
-  saveNutrition(next)
-  return next
-}
-
-export function setKimi(n, patch) {
-  const next = { ...n, kimi: { ...DEFAULT_KIMI, ...(n.kimi || {}), ...patch } }
   saveNutrition(next)
   return next
 }
@@ -135,42 +134,15 @@ const SYSTEM_PROMPT = `你是一位专业、友善的营养师，擅长从餐饮
 - 如果照片里不是食物，name 写"未能识别食物"，其余数值填 0，并说明情况。
 - 语气轻松、鼓励为主，避免绝对化或医疗建议。`
 
-// Calls Kimi's OpenAI-compatible vision endpoint with a base64 image and asks for structured
-// nutrition JSON. Throws a readable Error on failure (no key, network, bad model, bad JSON).
-export async function analyzeMealImage(dataUrl, kimi) {
-  const apiKey = (kimi?.apiKey || '').trim()
-  if (!apiKey) throw new Error('NO_KEY')
-  const baseUrl = (kimi?.baseUrl || DEFAULT_KIMI.baseUrl).replace(/\/+$/, '')
-  const model = (kimi?.model || DEFAULT_KIMI.model).trim() || DEFAULT_KIMI.model
-
-  let res
-  try {
-    res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: [
-            { type: 'image_url', image_url: { url: dataUrl } },
-            { type: 'text', text: '请识别这张餐饮照片，估算这一餐的热量与三大营养素，并给出简短点评和建议。' },
-          ] },
-        ],
-      }),
-    })
-  } catch (e) {
-    throw new Error('NETWORK')
-  }
-  if (!res.ok) {
-    let detail = ''
-    try { const j = await res.json(); detail = j?.error?.message || j?.message || '' } catch { /* ignore */ }
-    throw new Error('API_' + res.status + (detail ? ': ' + detail : ''))
-  }
-  const data = await res.json().catch(() => null)
-  const text = data?.choices?.[0]?.message?.content
-  if (!text) throw new Error('EMPTY')
+/** Calls Kimi via the shared global config with a base64 image and asks for structured nutrition JSON. */
+export async function analyzeMealImage(dataUrl, _unused) {
+  const text = await callKimi([
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: [
+      { type: 'image_url', image_url: { url: dataUrl } },
+      { type: 'text', text: '请识别这张餐饮照片，估算这一餐的热量与三大营养素，并给出简短点评和建议。' },
+    ] },
+  ])
   let parsed
   try {
     parsed = JSON.parse(text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim())
