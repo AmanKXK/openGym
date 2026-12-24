@@ -14,6 +14,8 @@ import './index.css'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'
+import { PWA } from './lib/demo.js'
+import { setUnavailableModules } from './lib/modules.js'
 import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
 
@@ -23,6 +25,11 @@ window.addEventListener('error', hideBoot, { once: true })
 handOverFromLaunchScreen()
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+
+// The personal PWA keeps only fitness features: no seasonal / holiday decorations, advent
+// calendar, Halloween or Christmas themes. Marking the module unavailable hides every surface
+// (Home deco, Settings, Modules list, search) without touching core training data.
+if (PWA) setUnavailableModules(['seasonal'])
 
 // The web build lets people pinch to zoom; on iOS a focused small field must not zoom the page.
 if (!MOBILE) guardFocusZoom()
