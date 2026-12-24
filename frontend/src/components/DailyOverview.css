@@ -1,7 +1,7 @@
 /* Daily overview heatmap: three filters (training / weight / diet), each with its own hue. */
-.do-c.l1 { background: color-mix(in srgb, var(--do-color, var(--acc)) 30%, var(--surface-2)); }
-.do-c.l2 { background: color-mix(in srgb, var(--do-color, var(--acc)) 55%, var(--surface-2)); }
-.do-c.l3 { background: color-mix(in srgb, var(--do-color, var(--acc)) 78%, var(--surface-2)); }
+.do-c.l1 { background: var(--surface-3); background: color-mix(in srgb, var(--do-color, var(--acc)) 30%, var(--surface-2)); }
+.do-c.l2 { background: var(--surface-3); background: color-mix(in srgb, var(--do-color, var(--acc)) 55%, var(--surface-2)); }
+.do-c.l3 { background: var(--acc); background: color-mix(in srgb, var(--do-color, var(--acc)) 78%, var(--surface-2)); }
 .do-c.l4 { background: var(--do-color, var(--acc)); }
 .do-sheet h3 { margin: 0 0 10px; font-size: var(--fs-title3, 18px); }
 .do-lines { display: flex; flex-direction: column; gap: 10px; }

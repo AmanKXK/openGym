@@ -68,7 +68,7 @@
 .bp-sheet .seg { margin-top: 2px; }
 .bp-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
 .bp-kpis > div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.bp-kpis > div.acc { background: color-mix(in srgb, var(--acc) 16%, var(--surface-2)); }
+.bp-kpis > div.acc { background: var(--surface-3); background: color-mix(in srgb, var(--acc) 16%, var(--surface-2)); }
 .bp-kpis span { font-size: var(--fs-caption, 12px); color: var(--label-2); }
 .bp-kpis b { font-size: var(--fs-title3, 17px); font-weight: 600; }
 .bp-kpis small { font-size: 11px; font-weight: 400; color: var(--label-2); }
