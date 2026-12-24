@@ -1,14 +1,13 @@
-# Publishes the browser-only demo to GitHub Pages: https://duartesantos8.github.io/openGym/
+# Publishes the installable, backend-free personal PWA to GitHub Pages.
 #
-# Dormant from 2026-08-19 to 2026-09-10 while the GitHub account was suspended; live again since.
-# The same build (same command, Vite's base is './') is also served from the project's own site at
-# https://opengym.ch/demo/, so the demo has two addresses with identical content.
-#
-# Pages serves static files only, so this build has no backend — VITE_DEMO=1 makes the app
-# boot straight into guest mode with a seeded example history (see frontend/src/lib/demo.js).
-# The exercise stills and animations (180 px) come from catalogue/media and are staged next to
-# the build by scripts/catalogue/stage-media.mjs, so the demo serves them from its own origin.
-name: Deploy demo to GitHub Pages
+# Pages serves static files only, so this build has no backend — VITE_PWA=1 makes the app
+# boot straight into guest mode with the user's own data in localStorage (no seeded example
+# history). It is a full PWA: manifest.json + sw.js are bundled, so it can be installed to
+# the home screen and works offline. The Kimi photo meal logger calls Kimi's API directly
+# from the browser using an API key the user enters in the card (stored only in their browser).
+# Exercise stills and animations (180 px) come from catalogue/media and are staged next to
+# the build by scripts/catalogue/stage-media.mjs.
+name: Deploy personal PWA to GitHub Pages
 
 on:
   push:
@@ -45,7 +44,8 @@ jobs:
       - run: npm run build
         working-directory: frontend
         env:
-          VITE_DEMO: '1'
+          # Personal PWA build: no backend, guest mode, local storage, no seeded example data.
+          VITE_PWA: '1'
       # The 180 px stills and animations from catalogue/media, served next to the demo
       - run: node scripts/catalogue/stage-media.mjs frontend/dist
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
