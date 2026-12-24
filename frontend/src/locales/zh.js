@@ -6172,4 +6172,13 @@ export default {
   "Hold each rep (s)": "每次保持（秒）",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "每一次：到位，保持 {0} 秒，回到放松。训练中会有引导帮你计数。",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "适合康复和控制训练：每一次都在该姿势停住。0 为关闭。",
+  // --- Stats: muscle heatmap (training volume shaded light green to deep red) ---
+  "Muscle heatmap": "肌肉热力图",
+  "This week": "本周",
+  "Last 30 days": "近 30 天",
+  "Last 90 days": "近 90 天",
+  "Last 12 months": "近 12 个月",
+  "Shaded by training volume ({0}): light green to deep red.": "按训练量着色（{0}）：从浅绿到深红。",
+  "Most trained": "练得最多",
+  "of peak": "占最高",
 }
