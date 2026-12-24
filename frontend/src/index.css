@@ -2784,6 +2784,32 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
 /* Strength view: top band pops gold (owner tweak 2026-08-06) */
 .hm-strength .bm-m.l4{fill:var(--yellow);filter:drop-shadow(0 0 1.5px var(--yellow))}
 .hm-strength .hm-c.l4{background:var(--yellow)}
+/* Muscle heat view: training volume ramps from light green (little) to deep red (a lot).
+   The same five steps drive the legend swatches and the "most trained" chips. */
+.muscle-heat-card{
+  --mh-l0:color-mix(in srgb,var(--label) 11%,var(--surface));
+  --mh-l1:#b8e986;
+  --mh-l2:#f6d55c;
+  --mh-l3:#f08a3c;
+  --mh-l4:#c62828;
+}
+.hm-heat .bm-m.l0{fill:var(--mh-l0)}
+.hm-heat .bm-m.l1{fill:var(--mh-l1)}
+.hm-heat .bm-m.l2{fill:var(--mh-l2)}
+.hm-heat .bm-m.l3{fill:var(--mh-l3)}
+.hm-heat .bm-m.l4{fill:var(--mh-l4)}
+.hm-heat .hm-c.l0{background:var(--mh-l0)}
+.hm-heat .hm-c.l1{background:var(--mh-l1)}
+.hm-heat .hm-c.l2{background:var(--mh-l2)}
+.hm-heat .hm-c.l3{background:var(--mh-l3)}
+.hm-heat .hm-c.l4{background:var(--mh-l4)}
+.hm-heat .hm-c{width:14px;height:14px}
+.muscle-heat-card .hm-legend{justify-content:center;gap:6px;margin-top:10px}
+.muscle-heat-card .hm-legend .hm-c:not(:first-child){margin-inline-start:0}
+.mh-detail{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2)}
+.mh-detail .small,.mh-detail span{color:var(--label-2)}
+.mh-top{display:flex;flex-direction:column;gap:2px}
+.mh-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
 
 .bm-m.sel{stroke:var(--label);stroke-width:7}
 .bodymap.tappable .bm-m{cursor:pointer}
